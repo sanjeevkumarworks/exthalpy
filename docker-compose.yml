@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: chatbot
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./apps/api:/app/apps/api
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/apps/api/node_modules
+    environment:
+      - NODE_ENV=development
+      - PORT=4000
+      - MONGO_URI=mongodb://mongo:27017/chatbot
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - mongo
+      - redis
+    env_file:
+      - apps/api/.env
+
+  workers:
+    build:
+      context: .
+      dockerfile: docker/workers.Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./apps/api:/app/apps/api
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/apps/api/node_modules
+    environment:
+      - NODE_ENV=development
+      - MONGO_URI=mongodb://mongo:27017/chatbot
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - mongo
+      - redis
+    env_file:
+      - apps/api/.env
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/web:/app/apps/web
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/apps/web/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:4000
+    env_file:
+      - apps/web/.env
+
+  widget:
+    build:
+      context: .
+      dockerfile: docker/widget.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./apps/widget:/app/apps/widget
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/apps/widget/node_modules
+
+volumes:
+  mongo_data:
+  redis_data:
